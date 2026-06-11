@@ -151,7 +151,7 @@ async def index(request: Request):
     Returns:
         HTMLResponse: 渲染后的 HTML 页面
     """
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request, "index.html")
 
 
 @app.get("/api/providers")
@@ -252,7 +252,9 @@ async def switch_provider(req: SwitchRequest):
     if "env" not in settings:
         settings["env"] = {}
     env_updates = provider_to_env(provider)
-    settings["env"].update(env_updates)
+    # 只覆盖非空字段，避免用户已有的非空环境变量被空字符串清空
+    non_empty_updates = {k: v for k, v in env_updates.items() if v}
+    settings["env"].update(non_empty_updates)
 
     save_settings(settings)
 
@@ -339,4 +341,4 @@ def _infer_provider_name(base_url: str) -> str:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8642)
+    uvicorn.run(app, host="127.0.0.1", port=8642)

@@ -1,11 +1,16 @@
 # Web 框架（路由、依赖注入、API 文档）
-fastapi>=0.110
+fastapi==0.136.3
+
+# ASGI 工具集（FastAPI 的底层）
+# 重要：main.py 调用的是 templates.TemplateResponse(request, "index.html")
+# 该签名在 starlette 1.0+ 是唯一合法形式；如需升级请同步修改 main.py
+starlette==1.3.0
 
 # 数据模型与校验（Provider / SwitchRequest）
-pydantic>=2.5
+pydantic==2.13.4
 
 # 模板引擎（渲染 templates/index.html）
-jinja2>=3.1
+jinja2==3.1.6
 
-# ASGI 服务器（启动应用）
-uvicorn[standard]>=0.27
+# ASGI 服务器（[standard] 包含 httptools / uvloop / h11 / click / anyio）
+uvicorn[standard]==0.49.0

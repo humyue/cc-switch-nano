@@ -6,7 +6,7 @@
 
 | 主页 | 添加厂商 |
 |:---:|:---:|
-| ![主页](./index_page.png) | ![添加厂商](./%E6%B7%BB%E5%8A%A0%E5%8E%82%E5%95%86.png) |
+| ![主页](./assets/index_page.png) | ![添加厂商](./assets/%E6%B7%BB%E5%8A%A0%E5%8E%82%E5%95%86.png) |
 
 ## 功能特性
 
@@ -54,9 +54,8 @@ cp providers.example.json providers.json
 python main.py
 ```
 
-默认监听 `http://0.0.0.0:8642`，浏览器访问 `http://127.0.0.1:8642` 即可。
+默认监听 `http://127.0.0.1:8642`，浏览器访问 `http://127.0.0.1:8642` 即可。
 
-> **安全提示**：默认绑定全部网卡（`0.0.0.0`）便于容器/Docker 使用，但意味着同一局域网内的其他设备可直接读取你的 API Token。建议本地使用时把 `main.py` 末行的 `host` 改为 `127.0.0.1`。
 
 ## 配置字段
 
@@ -91,21 +90,6 @@ python main.py
 | `model` | `ANTHROPIC_MODEL` |
 | `subagent_model` | `CLAUDE_CODE_SUBAGENT_MODEL` |
 
-## 项目结构
-
-```
-cc-switch-nano/
-├── main.py                  # FastAPI 后端（路由、读写 providers.json / settings.json）
-├── providers.json           # 本地厂商配置（含真实 Token，已 gitignore）
-├── providers.example.json   # 配置模板（提交到仓库）
-├── requirements.txt         # Python 依赖
-├── templates/
-│   └── index.html           # 单文件前端（原生 JS，无构建）
-├── index_page.png           # 主页截图
-├── 添加厂商.png              # 添加厂商弹窗截图
-├── .gitignore
-└── README.md
-```
 
 ## API 接口
 
@@ -120,27 +104,6 @@ cc-switch-nano/
 | GET | `/api/current` | 获取当前激活的厂商 |
 | POST | `/api/import-current` | 从 settings.json 导入当前配置为新厂商 |
 
-## 已知问题
-
-- 切换时未填写的字段会写入空字符串（`""`），可能覆盖 `settings.json` 中已有的同名环境变量。计划改进为"只覆盖非空字段"。
-- 并发切换存在竞态（多个标签页同时操作可能丢失更新）。计划加文件锁。
-- 前端 inline `onclick` 直接拼接厂商名，理论上存在 JS 注入风险。计划改用 `data-*` 属性 + `addEventListener`。
-- 监听 `0.0.0.0` 无访问控制，建议在公网/局域网环境加 basic auth 或改绑 `127.0.0.1`。
-
-## 路线图
-
-- [ ] 只写入非空字段（避免污染 settings.json）
-- [ ] 修复前端 inline JS 注入
-- [ ] 加文件锁处理并发
-- [ ] 支持从 `settings.json` 删除冗余 env 键
-- [ ] 增加基本访问控制（basic auth / 端口绑定开关）
-- [ ] 单元测试
-
-## 安全
-
-- **`providers.json` 包含真实 API Token，已加入 `.gitignore` 永不提交到仓库**
-- 切换/删除/更新等写操作直接修改 `~/.claude/settings.json`，请在执行前确认
-- 公开分享截图或复现 bug 前，请先遮盖 Token
 
 ## License
 
