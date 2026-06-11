@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CC-Switch-Nano - 模型厂商切换</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f0f;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        .container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+        h1 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle { color: #888; margin-bottom: 32px; font-size: 14px; }
+
+        /* 操作栏 */
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-secondary {
+            background: #1a1a2e;
+            color: #b0b0b0;
+            border: 1px solid #2a2a3e;
+        }
+        .btn-secondary:hover { border-color: #667eea; color: #e0e0e0; }
+        .btn-danger {
+            background: #2a1a1a;
+            color: #e06060;
+            border: 1px solid #3a2020;
+        }
+        .btn-danger:hover { background: #3a2020; }
+        .btn-switch {
+            background: linear-gradient(135deg, #00b894, #00cec9);
+            color: #0f0f0f;
+            font-weight: 600;
+        }
+        .btn-switch:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        /* 厂商卡片 */
+        .provider-list { display: flex; flex-direction: column; gap: 16px; }
+        .provider-card {
+            background: #1a1a2e;
+            border: 1px solid #2a2a3e;
+            border-radius: 12px;
+            padding: 20px 24px;
+            transition: all 0.2s;
+        }
+        .provider-card:hover { border-color: #3a3a5e; }
+        .provider-card.active {
+            border-color: #00b894;
+            box-shadow: 0 0 20px rgba(0, 184, 148, 0.1);
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .active-badge {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: rgba(0, 184, 148, 0.15);
+            color: #00b894;
+            font-weight: 600;
+        }
+        .card-actions { display: flex; gap: 8px; }
+        .card-actions .btn { padding: 6px 14px; font-size: 12px; }
+        .card-fields {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 8px 24px;
+        }
+        .field { font-size: 13px; }
+        .field-label { color: #666; margin-right: 6px; }
+        .field-value { color: #b0b0b0; font-family: 'SF Mono', monospace; }
+        .field-value.masked { color: #555; }
+
+        /* 弹窗 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #1a1a2e;
+            border: 1px solid #2a2a3e;
+            border-radius: 16px;
+            padding: 32px;
+            width: 520px;
+            max-width: 95vw;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal h2 { font-size: 20px; margin-bottom: 24px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 6px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid #2a2a3e;
+            background: #0f0f0f;
+            color: #e0e0e0;
+            font-size: 14px;
+            font-family: 'SF Mono', monospace;
+        }
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #555;
+        }
+        .empty-state p { font-size: 16px; margin-bottom: 16px; }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .toast {
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            animation: slideIn 0.3s ease;
+            max-width: 360px;
+        }
+        .toast-success { background: #1a3a2a; color: #00b894; border: 1px solid #2a4a3a; }
+        .toast-error { background: #3a1a1a; color: #e06060; border: 1px solid #4a2a2a; }
+        @keyframes slideIn { from { transform: translateX(100px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>CC-Switch-Nano</h1>
+        <p class="subtitle">Claude Code 模型厂商切换工具 — 一键切换不同 AI 服务商</p>
+
+        <div class="actions">
+            <button class="btn btn-primary" onclick="openAddModal()">+ 添加厂商</button>
+            <button class="btn btn-secondary" onclick="importCurrent()">从当前配置导入</button>
+            <button class="btn btn-secondary" onclick="refreshProviders()">刷新</button>
+        </div>
+
+        <div id="providerList" class="provider-list"></div>
+    </div>
+
+    <!-- 添加/编辑弹窗 -->
+    <div id="modalOverlay" class="modal-overlay">
+        <div class="modal">
+            <h2 id="modalTitle">添加厂商</h2>
+            <input type="hidden" id="editOldName" value="">
+            <div class="form-group">
+                <label>厂商名称</label>
+                <input type="text" id="fName" placeholder="如：DeepSeek、百度千帆">
+            </div>
+            <div class="form-group">
+                <label>Auth Token</label>
+                <input type="text" id="fAuthToken" placeholder="ANTHROPIC_AUTH_TOKEN">
+            </div>
+            <div class="form-group">
+                <label>Base URL</label>
+                <input type="text" id="fBaseUrl" placeholder="https://api.deepseek.com/anthropic">
+            </div>
+            <div class="form-group">
+                <label>默认模型 (ANTHROPIC_MODEL)</label>
+                <input type="text" id="fModel" placeholder="deepseek-v4-pro[1m]">
+            </div>
+            <div class="form-group">
+                <label>Sonnet 模型</label>
+                <input type="text" id="fSonnet" placeholder="同默认模型">
+            </div>
+            <div class="form-group">
+                <label>Opus 模型</label>
+                <input type="text" id="fOpus" placeholder="同默认模型">
+            </div>
+            <div class="form-group">
+                <label>Haiku 模型</label>
+                <input type="text" id="fHaiku" placeholder="轻量模型">
+            </div>
+            <div class="form-group">
+                <label>子代理模型 (CLAUDE_CODE_SUBAGENT_MODEL)</label>
+                <input type="text" id="fSubagent" placeholder="同默认模型">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveProvider()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        let providers = [];
+        let activeName = "";
+
+        /** 页面初始化 */
+        async function init() {
+            await refreshProviders();
+        }
+
+        /** 刷新厂商列表 */
+        async function refreshProviders() {
+            try {
+                const resp = await fetch('/api/providers');
+                const data = await resp.json();
+                providers = data.providers || [];
+                activeName = data.active || "";
+                renderProviders();
+            } catch (e) {
+                showToast('加载失败: ' + e.message, 'error');
+            }
+        }
+
+        /** 渲染厂商列表 */
+        function renderProviders() {
+            const list = document.getElementById('providerList');
+            if (providers.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <p>还没有配置任何厂商</p>
+                        <button class="btn btn-primary" onclick="openAddModal()">+ 添加第一个厂商</button>
+                    </div>`;
+                return;
+            }
+            list.innerHTML = providers.map(p => {
+                const isActive = p.name === activeName;
+                return `
+                <div class="provider-card ${isActive ? 'active' : ''}">
+                    <div class="card-header">
+                        <div class="card-title">
+                            ${p.name}
+                            ${isActive ? '<span class="active-badge">当前激活</span>' : ''}
+                        </div>
+                        <div class="card-actions">
+                            ${!isActive ? `<button class="btn btn-switch" onclick="switchTo('${p.name}')">切换</button>` : ''}
+                            <button class="btn btn-secondary" onclick="openEditModal('${p.name}')">编辑</button>
+                            <button class="btn btn-danger" onclick="deleteProvider('${p.name}')">删除</button>
+                        </div>
+                    </div>
+                    <div class="card-fields">
+                        <div class="field"><span class="field-label">Base URL:</span><span class="field-value">${escHtml(p.base_url || '-')}</span></div>
+                        <div class="field"><span class="field-label">Model:</span><span class="field-value">${escHtml(p.model || '-')}</span></div>
+                        <div class="field"><span class="field-label">Token:</span><span class="field-value masked">${maskToken(p.auth_token)}</span></div>
+                        <div class="field"><span class="field-label">Haiku:</span><span class="field-value">${escHtml(p.default_haiku_model || '-')}</span></div>
+                        <div class="field"><span class="field-label">Sonnet:</span><span class="field-value">${escHtml(p.default_sonnet_model || '-')}</span></div>
+                        <div class="field"><span class="field-label">Opus:</span><span class="field-value">${escHtml(p.default_opus_model || '-')}</span></div>
+                        <div class="field"><span class="field-label">Subagent:</span><span class="field-value">${escHtml(p.subagent_model || '-')}</span></div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        /** 切换到指定厂商 */
+        async function switchTo(name) {
+            try {
+                const resp = await fetch('/api/switch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name })
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    showToast(data.message, 'success');
+                    await refreshProviders();
+                } else {
+                    showToast(data.detail || '切换失败', 'error');
+                }
+            } catch (e) {
+                showToast('切换失败: ' + e.message, 'error');
+            }
+        }
+
+        /** 从当前 settings.json 导入配置 */
+        async function importCurrent() {
+            try {
+                const resp = await fetch('/api/import-current', { method: 'POST' });
+                const data = await resp.json();
+                if (resp.ok) {
+                    showToast(data.message, 'success');
+                    await refreshProviders();
+                } else {
+                    showToast(data.detail || '导入失败', 'error');
+                }
+            } catch (e) {
+                showToast('导入失败: ' + e.message, 'error');
+            }
+        }
+
+        /** 打开添加弹窗 */
+        function openAddModal() {
+            document.getElementById('modalTitle').textContent = '添加厂商';
+            document.getElementById('editOldName').value = '';
+            clearForm();
+            document.getElementById('modalOverlay').classList.add('show');
+        }
+
+        /** 打开编辑弹窗 */
+        function openEditModal(name) {
+            const p = providers.find(x => x.name === name);
+            if (!p) return;
+            document.getElementById('modalTitle').textContent = '编辑厂商';
+            document.getElementById('editOldName').value = name;
+            document.getElementById('fName').value = p.name;
+            document.getElementById('fAuthToken').value = p.auth_token || '';
+            document.getElementById('fBaseUrl').value = p.base_url || '';
+            document.getElementById('fModel').value = p.model || '';
+            document.getElementById('fSonnet').value = p.default_sonnet_model || '';
+            document.getElementById('fOpus').value = p.default_opus_model || '';
+            document.getElementById('fHaiku').value = p.default_haiku_model || '';
+            document.getElementById('fSubagent').value = p.subagent_model || '';
+            document.getElementById('modalOverlay').classList.add('show');
+        }
+
+        /** 关闭弹窗 */
+        function closeModal() {
+            document.getElementById('modalOverlay').classList.remove('show');
+        }
+
+        /** 保存厂商配置 */
+        async function saveProvider() {
+            const oldName = document.getElementById('editOldName').value;
+            const body = {
+                name: document.getElementById('fName').value.trim(),
+                auth_token: document.getElementById('fAuthToken').value.trim(),
+                base_url: document.getElementById('fBaseUrl').value.trim(),
+                model: document.getElementById('fModel').value.trim(),
+                default_sonnet_model: document.getElementById('fSonnet').value.trim(),
+                default_opus_model: document.getElementById('fOpus').value.trim(),
+                default_haiku_model: document.getElementById('fHaiku').value.trim(),
+                subagent_model: document.getElementById('fSubagent').value.trim(),
+            };
+            if (!body.name) {
+                showToast('厂商名称不能为空', 'error');
+                return;
+            }
+            try {
+                const url = oldName ? `/api/providers/${encodeURIComponent(oldName)}` : '/api/providers';
+                const method = oldName ? 'PUT' : 'POST';
+                const resp = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    showToast(data.message, 'success');
+                    closeModal();
+                    await refreshProviders();
+                } else {
+                    showToast(data.detail || '保存失败', 'error');
+                }
+            } catch (e) {
+                showToast('保存失败: ' + e.message, 'error');
+            }
+        }
+
+        /** 删除厂商 */
+        async function deleteProvider(name) {
+            if (!confirm(`确定删除厂商 "${name}" 吗？`)) return;
+            try {
+                const resp = await fetch(`/api/providers/${encodeURIComponent(name)}`, { method: 'DELETE' });
+                const data = await resp.json();
+                if (resp.ok) {
+                    showToast(data.message, 'success');
+                    await refreshProviders();
+                } else {
+                    showToast(data.detail || '删除失败', 'error');
+                }
+            } catch (e) {
+                showToast('删除失败: ' + e.message, 'error');
+            }
+        }
+
+        /** 清空表单 */
+        function clearForm() {
+            ['fName','fAuthToken','fBaseUrl','fModel','fSonnet','fOpus','fHaiku','fSubagent'].forEach(id => {
+                document.getElementById(id).value = '';
+            });
+        }
+
+        /** 脱敏 Token 显示 */
+        function maskToken(token) {
+            if (!token) return '-';
+            if (token.length <= 12) return '****';
+            return token.slice(0, 8) + '****' + token.slice(-4);
+        }
+
+        /** HTML 转义 */
+        function escHtml(str) {
+            const d = document.createElement('div');
+            d.textContent = str;
+            return d.innerHTML;
+        }
+
+        /** 显示 Toast 提示 */
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = msg;
+            container.appendChild(toast);
+            setTimeout(() => { toast.remove(); }, 3000);
+        }
+
+        // 点击弹窗外部关闭
+        document.getElementById('modalOverlay').addEventListener('click', (e) => {
+            if (e.target.id === 'modalOverlay') closeModal();
+        });
+
+        init();
+    </script>
+</body>
+</html>

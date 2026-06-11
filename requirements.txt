@@ -1,0 +1,11 @@
+# Web 框架（路由、依赖注入、API 文档）
+fastapi>=0.110
+
+# 数据模型与校验（Provider / SwitchRequest）
+pydantic>=2.5
+
+# 模板引擎（渲染 templates/index.html）
+jinja2>=3.1
+
+# ASGI 服务器（启动应用）
+uvicorn[standard]>=0.27
