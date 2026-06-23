@@ -280,13 +280,11 @@ async def import_current():
     env = settings.get("env", {})
     data = load_providers()
 
-    # 用 base_url 推断厂商名称
+    # 用 base_url 推断厂商名称，重名时自动加 -2/-3 后缀
     base_url = env.get("ANTHROPIC_BASE_URL", "")
-    name = _infer_provider_name(base_url)
-
-    for p in data["providers"]:
-        if p["name"] == name:
-            raise HTTPException(status_code=400, detail=f"厂商 '{name}' 已存在，请使用编辑功能")
+    base_name = _infer_provider_name(base_url)
+    existing_names = {p["name"] for p in data["providers"]}
+    name = _dedupe_name(base_name, existing_names)
 
     provider = env_to_provider(name, env)
     data["providers"].append(provider.model_dump())
@@ -294,6 +292,24 @@ async def import_current():
     save_providers(data)
 
     return {"message": f"已导入当前配置为 '{name}'", "provider": provider.model_dump()}
+
+
+def _dedupe_name(base: str, existing: set) -> str:
+    """名称去重，冲突时追加 -2/-3 后缀
+
+    Args:
+        base: 原始名称
+        existing: 已存在的名称集合
+
+    Returns:
+        str: 不冲突的名称
+    """
+    if base not in existing:
+        return base
+    n = 2
+    while f"{base}-{n}" in existing:
+        n += 1
+    return f"{base}-{n}"
 
 
 def _infer_provider_name(base_url: str) -> str:
