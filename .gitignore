@@ -64,6 +64,9 @@ $RECYCLE.BIN/
 # ============ 工具临时文件 ============
 .playwright-mcp/
 
+# ============ 文档 ============
+docs/
+
 # ============ Node（预留）============
 node_modules/
 npm-debug.log*

@@ -5,13 +5,10 @@ FastAPI 后端应用，提供模型厂商配置的 CRUD 接口和切换功能。
 """
 
 import json
-import os
 from pathlib import Path
-from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
@@ -21,17 +18,6 @@ app = FastAPI(title="SwitchCC", description="Claude Code 模型厂商切换工�
 BASE_DIR = Path(__file__).parent
 PROVIDERS_FILE = BASE_DIR / "providers.json"
 SETTINGS_FILE = Path.home() / ".claude" / "settings.json"
-
-# 需要切换的模型相关环境变量
-MODEL_ENV_KEYS = [
-    "ANTHROPIC_AUTH_TOKEN",
-    "ANTHROPIC_BASE_URL",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL",
-    "ANTHROPIC_DEFAULT_OPUS_MODEL",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL",
-    "ANTHROPIC_MODEL",
-    "CLAUDE_CODE_SUBAGENT_MODEL",
-]
 
 
 class Provider(BaseModel):
@@ -336,6 +322,13 @@ def _infer_provider_name(base_url: str) -> str:
         return "Anthropic"
     if "openai" in url_lower:
         return "OpenAI"
+    if "volces" in url_lower:
+        return "火山引擎"
+    if "xiaomi" in url_lower:
+        return "小米"
+    if "minimaxi" in url_lower:
+        return "Minimax"
+    
     return "自定义"
 
 

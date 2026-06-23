@@ -27,7 +27,7 @@
 
 ```bash
 # 克隆仓库
-git clone https://github.com/<your-username>/cc-switch-nano.git
+git clone https://github.com/humyue/cc-switch-nano.git
 cd cc-switch-nano
 
 # 创建虚拟环境
@@ -36,6 +36,17 @@ source .venv/bin/activate
 
 # 安装依赖
 pip install -r requirements.txt
+
+
+
+## 推荐（速度更快）
+
+# 使用uv创建虚拟环境
+uv venv --python 3.10 --seed
+source .venv/bin/activate
+
+# 安装依赖
+uv pip install -r requirements.txt
 ```
 
 ### 配置
@@ -52,6 +63,11 @@ cp providers.example.json providers.json
 
 ```bash
 python main.py
+或
+uvicorn main:app  --host 127.0.0.1 --port 8642 --reload
+
+# 后台运行
+nohup uvicorn main:app  --host 127.0.0.1 --port 8642 --reload > cc.log 2>&1 &
 ```
 
 默认监听 `http://127.0.0.1:8642`，浏览器访问 `http://127.0.0.1:8642` 即可。
