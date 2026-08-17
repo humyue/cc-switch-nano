@@ -1389,7 +1389,12 @@
          */
         async function saveDrawer() {
             const form = $('#drawer-form');
+            // 编辑时 name 字段被 disabled，FormData 不会收集 disabled 字段，
+            // 这里临时启用以保证厂商名称能被收集到，再恢复原状。
+            const nameWasDisabled = form.name.disabled;
+            form.name.disabled = false;
             const data = Object.fromEntries(new FormData(form).entries());
+            form.name.disabled = nameWasDisabled;
             // 去除字符串两端空白；空值保留为空串（与后端非空覆盖逻辑一致）
             Object.keys(data).forEach(k => { data[k] = (data[k] || '').trim(); });
 
