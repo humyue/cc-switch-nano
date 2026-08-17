@@ -23,6 +23,8 @@ SETTINGS_FILE = Path.home() / ".claude" / "settings.json"
 class Provider(BaseModel):
     """模型厂商配置模型"""
     name: str
+    # 认证方式二选一：auth_token -> ANTHROPIC_AUTH_TOKEN，api_key -> ANTHROPIC_API_KEY
+    auth_type: str = "auth_token"
     auth_token: str = ""
     base_url: str = ""
     default_haiku_model: str = ""
@@ -90,8 +92,7 @@ def provider_to_env(provider: Provider) -> dict:
     Returns:
         dict: 环境变量字典
     """
-    return {
-        "ANTHROPIC_AUTH_TOKEN": provider.auth_token,
+    env = {
         "ANTHROPIC_BASE_URL": provider.base_url,
         "ANTHROPIC_DEFAULT_HAIKU_MODEL": provider.default_haiku_model,
         "ANTHROPIC_DEFAULT_OPUS_MODEL": provider.default_opus_model,
@@ -99,6 +100,36 @@ def provider_to_env(provider: Provider) -> dict:
         "ANTHROPIC_MODEL": provider.model,
         "CLAUDE_CODE_SUBAGENT_MODEL": provider.subagent_model,
     }
+    # 认证字段二选一：按 auth_type 写入对应环境变量
+    if provider.auth_type == "api_key":
+        env["ANTHROPIC_API_KEY"] = provider.auth_token
+    else:
+        env["ANTHROPIC_AUTH_TOKEN"] = provider.auth_token
+    return env
+
+
+def apply_to_settings(provider: Provider) -> None:
+    """将厂商配置写入 settings.json 的 env 字段
+
+    只覆盖非空字段；认证字段按 auth_type 互斥写入，清除未选中的那个，
+    避免 ANTHROPIC_AUTH_TOKEN 与 ANTHROPIC_API_KEY 同时残留。
+
+    Args:
+        provider: 厂商配置对象
+    """
+    settings = load_settings()
+    if "env" not in settings:
+        settings["env"] = {}
+    env_updates = provider_to_env(provider)
+    # 只覆盖非空字段，避免用户已有的非空环境变量被空字符串清空
+    non_empty_updates = {k: v for k, v in env_updates.items() if v}
+    settings["env"].update(non_empty_updates)
+    # 认证字段互斥：清除未选中的那个，避免残留导致 Claude Code 误用
+    if provider.auth_type == "api_key":
+        settings["env"].pop("ANTHROPIC_AUTH_TOKEN", None)
+    else:
+        settings["env"].pop("ANTHROPIC_API_KEY", None)
+    save_settings(settings)
 
 
 def env_to_provider(name: str, env: dict) -> Provider:
@@ -111,9 +142,19 @@ def env_to_provider(name: str, env: dict) -> Provider:
     Returns:
         Provider: 厂商配置对象
     """
+    # 优先识别 ANTHROPIC_API_KEY，其次 ANTHROPIC_AUTH_TOKEN
+    auth_token = env.get("ANTHROPIC_AUTH_TOKEN", "")
+    api_key = env.get("ANTHROPIC_API_KEY", "")
+    if api_key and not auth_token:
+        auth_type = "api_key"
+        auth_value = api_key
+    else:
+        auth_type = "auth_token"
+        auth_value = auth_token
     return Provider(
         name=name,
-        auth_token=env.get("ANTHROPIC_AUTH_TOKEN", ""),
+        auth_type=auth_type,
+        auth_token=auth_value,
         base_url=env.get("ANTHROPIC_BASE_URL", ""),
         default_haiku_model=env.get("ANTHROPIC_DEFAULT_HAIKU_MODEL", ""),
         default_opus_model=env.get("ANTHROPIC_DEFAULT_OPUS_MODEL", ""),
@@ -183,10 +224,16 @@ async def update_provider(name: str, provider: Provider):
     data = load_providers()
     for i, p in enumerate(data["providers"]):
         if p["name"] == name:
+            was_active = data["active"] == name
             data["providers"][i] = provider.model_dump()
-            if data["active"] == name:
+            if was_active:
+                # 改名时 active 跟随到新名
                 data["active"] = provider.name
             save_providers(data)
+            if was_active:
+                # 编辑的是当前激活厂商：立即同步到 settings.json，使其马上生效
+                apply_to_settings(provider)
+                return {"message": f"更新成功，已同步到 {provider.name}", "provider": provider.model_dump()}
             return {"message": "更新成功", "provider": provider.model_dump()}
     raise HTTPException(status_code=404, detail=f"厂商 '{name}' 不存在")
 
@@ -232,17 +279,7 @@ async def switch_provider(req: SwitchRequest):
         raise HTTPException(status_code=404, detail=f"厂商 '{req.name}' 不存在")
 
     provider = Provider(**target)
-    settings = load_settings()
-
-    # 更新 env 中的模型相关字段，保留其他字段
-    if "env" not in settings:
-        settings["env"] = {}
-    env_updates = provider_to_env(provider)
-    # 只覆盖非空字段，避免用户已有的非空环境变量被空字符串清空
-    non_empty_updates = {k: v for k, v in env_updates.items() if v}
-    settings["env"].update(non_empty_updates)
-
-    save_settings(settings)
+    apply_to_settings(provider)
 
     data["active"] = req.name
     save_providers(data)

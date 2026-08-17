@@ -893,8 +893,19 @@
 
                 <div class="form-row">
                     <div class="form-label">
-                        <span class="form-label-text">Auth Token</span>
-                        <span class="form-label-env">ANTHROPIC_AUTH_TOKEN</span>
+                        <span class="form-label-text">认证方式</span>
+                        <span class="form-label-env">二选一</span>
+                    </div>
+                    <select class="input" name="auth_type" id="auth-type">
+                        <option value="auth_token">ANTHROPIC_AUTH_TOKEN</option>
+                        <option value="api_key">ANTHROPIC_API_KEY</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-label">
+                        <span class="form-label-text">认证密钥</span>
+                        <span class="form-label-env" id="auth-env-label">ANTHROPIC_AUTH_TOKEN</span>
                     </div>
                     <input class="input" name="auth_token" placeholder="sk-...">
                 </div>
@@ -1274,7 +1285,10 @@
             for (const g of groups) {
                 const grid = inner.querySelector(`[data-group="${g.label}"]`);
                 for (const f of g.fields) {
-                    grid.appendChild(createFieldEl(f, p[f.key] || ''));
+                    const field = f.key === 'auth_token'
+                        ? { ...f, env: p.auth_type === 'api_key' ? 'ANTHROPIC_API_KEY' : 'ANTHROPIC_AUTH_TOKEN', label: p.auth_type === 'api_key' ? 'API Key' : 'Auth Token' }
+                        : f;
+                    grid.appendChild(createFieldEl(field, p[f.key] || ''));
                 }
             }
 
@@ -1361,11 +1375,14 @@
                 form.default_haiku_model.value = provider.default_haiku_model || '';
                 form.subagent_model.value = provider.subagent_model || '';
                 form.name.disabled = false; // 允许改名：后端按旧名定位、用新名覆盖
+                form.auth_type.value = provider.auth_type || 'auth_token';
+                updateAuthEnvLabel();
             } else {
                 title.textContent = '添加厂商';
                 sub.textContent = '填写后将保存到 providers.json';
                 form.reset();
                 form.name.disabled = false;
+                updateAuthEnvLabel();
             }
 
             overlay.classList.add('open');
@@ -1382,6 +1399,13 @@
             overlay.classList.remove('open');
             drawer.setAttribute('aria-hidden', 'true');
             state.editTarget = null;
+        }
+
+        /** 同步认证方式选择后的环境变量名标签 */
+        function updateAuthEnvLabel() {
+            const sel = $('#auth-type');
+            if (!sel) return;
+            $('#auth-env-label').textContent = sel.value === 'api_key' ? 'ANTHROPIC_API_KEY' : 'ANTHROPIC_AUTH_TOKEN';
         }
 
         /**
@@ -1464,6 +1488,7 @@
             $('#drawer-cancel').addEventListener('click', closeDrawer);
             $('#drawer-save').addEventListener('click', saveDrawer);
             $('#drawer-overlay').addEventListener('click', closeDrawer);
+            $('#auth-type').addEventListener('change', updateAuthEnvLabel);
             document.addEventListener('keydown', e => {
                 if (e.key === 'Escape' && $('#drawer').classList.contains('open')) closeDrawer();
             });
